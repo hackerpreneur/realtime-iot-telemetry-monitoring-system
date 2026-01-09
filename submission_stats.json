@@ -1,0 +1,1 @@
+{"accepted": {"DEV005": 157, "DEV004": 138, "DEV003": 148, "DEV002": 149, "DEV001": 154}, "rejected": {"DEV001": 34, "ABC123": 8, "dev001": 4, "DEVICE1": 6, "DEV0001": 7, "DEV003": 23, "DEV002": 35, "DEV1": 7, "DEV005": 25, "DEV004": 26}, "total_accepted": 746, "total_rejected": 175}

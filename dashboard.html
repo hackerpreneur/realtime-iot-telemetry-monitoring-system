@@ -1,0 +1,618 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Telemetry Dashboard</title>
+    <script src="https://cdn.jsdelivr.net/npm/chart.js"></script>
+    <style>
+        * {
+            margin: 0;
+            padding: 0;
+            box-sizing: border-box;
+        }
+
+        body {
+            font-family: 'Segoe UI', Tahoma, Geneva, Verdana, sans-serif;
+            background: linear-gradient(135deg, #1a1a2e 0%, #16213e 100%);
+            min-height: 100vh;
+            color: #fff;
+            padding: 0;
+        }
+
+        .navbar {
+            background: rgba(0, 0, 0, 0.3);
+            padding: 1rem 2rem;
+            display: flex;
+            justify-content: space-between;
+            align-items: center;
+            border-bottom: 1px solid rgba(255, 255, 255, 0.1);
+            margin-bottom: 20px;
+        }
+
+        .navbar h1 {
+            font-size: 1.5rem;
+            color: #4fc3f7;
+        }
+
+        .navbar nav a {
+            color: #aaa;
+            text-decoration: none;
+            margin-left: 2rem;
+            transition: color 0.3s;
+        }
+
+        .navbar nav a:hover,
+        .navbar nav a.active {
+            color: #4fc3f7;
+        }
+
+        .header {
+            text-align: center;
+            margin-bottom: 30px;
+        }
+
+        .header h1 {
+            font-size: 2.5rem;
+            margin-bottom: 10px;
+            background: linear-gradient(90deg, #00d4ff, #00ff88);
+            -webkit-background-clip: text;
+            background-clip: text;
+            -webkit-text-fill-color: transparent;
+        }
+
+        .header p {
+            color: #888;
+        }
+
+        .stats-bar {
+            display: flex;
+            justify-content: center;
+            gap: 30px;
+            margin-bottom: 30px;
+            flex-wrap: wrap;
+        }
+
+        .stat-card {
+            background: rgba(255, 255, 255, 0.1);
+            padding: 20px 40px;
+            border-radius: 15px;
+            text-align: center;
+            backdrop-filter: blur(10px);
+        }
+
+        .stat-card h3 {
+            font-size: 2rem;
+            color: #00d4ff;
+        }
+
+        .stat-card.accepted h3 {
+            color: #00ff88;
+        }
+
+        .stat-card.rejected h3 {
+            color: #ff4444;
+        }
+
+        .stat-card p {
+            color: #aaa;
+            font-size: 0.9rem;
+        }
+
+        .main-content {
+            display: flex;
+            gap: 20px;
+            max-width: 1600px;
+            margin: 0 auto;
+        }
+
+        .dashboard {
+            display: grid;
+            grid-template-columns: repeat(auto-fit, minmax(400px, 1fr));
+            gap: 20px;
+            flex: 1;
+        }
+
+        .ranking-panel {
+            width: 320px;
+            background: rgba(255, 255, 255, 0.05);
+            border-radius: 15px;
+            padding: 20px;
+            backdrop-filter: blur(10px);
+            border: 1px solid rgba(255, 255, 255, 0.1);
+            height: fit-content;
+            position: sticky;
+            top: 20px;
+        }
+
+        .ranking-panel h2 {
+            margin-bottom: 20px;
+            font-size: 1.2rem;
+            display: flex;
+            align-items: center;
+            gap: 10px;
+        }
+
+        .ranking-list {
+            list-style: none;
+        }
+
+        .ranking-item {
+            display: flex;
+            align-items: center;
+            padding: 12px;
+            margin-bottom: 10px;
+            background: rgba(255, 255, 255, 0.05);
+            border-radius: 10px;
+            border-left: 4px solid #00ff88;
+        }
+
+        .ranking-item.low-quality {
+            border-left-color: #ff4444;
+        }
+
+        .ranking-item.medium-quality {
+            border-left-color: #ffaa00;
+        }
+
+        .rank-number {
+            font-size: 1.5rem;
+            font-weight: bold;
+            color: #00d4ff;
+            width: 40px;
+        }
+
+        .rank-info {
+            flex: 1;
+        }
+
+        .rank-device {
+            font-weight: bold;
+            margin-bottom: 4px;
+        }
+
+        .rank-stats {
+            font-size: 0.8rem;
+            color: #888;
+        }
+
+        .rank-score {
+            font-size: 1.2rem;
+            font-weight: bold;
+            color: #00ff88;
+        }
+
+        .rank-score.low {
+            color: #ff4444;
+        }
+
+        .rank-score.medium {
+            color: #ffaa00;
+        }
+
+        .chart-container {
+            background: rgba(255, 255, 255, 0.05);
+            border-radius: 15px;
+            padding: 20px;
+            backdrop-filter: blur(10px);
+            border: 1px solid rgba(255, 255, 255, 0.1);
+        }
+
+        .chart-container h2 {
+            margin-bottom: 15px;
+            font-size: 1.2rem;
+            display: flex;
+            align-items: center;
+            gap: 10px;
+        }
+
+        .status-dot {
+            width: 12px;
+            height: 12px;
+            border-radius: 50%;
+            display: inline-block;
+        }
+
+        .status-active {
+            background: #00ff88;
+            box-shadow: 0 0 10px #00ff88;
+        }
+
+        .status-inactive {
+            background: #ff4444;
+            box-shadow: 0 0 10px #ff4444;
+        }
+
+        .device-info {
+            display: flex;
+            gap: 20px;
+            margin-bottom: 15px;
+            font-size: 0.85rem;
+            color: #aaa;
+        }
+
+        .device-info span {
+            background: rgba(255, 255, 255, 0.1);
+            padding: 5px 12px;
+            border-radius: 20px;
+        }
+
+        .chart-wrapper {
+            height: 200px;
+        }
+
+        .refresh-btn {
+            position: fixed;
+            bottom: 30px;
+            right: 30px;
+            background: linear-gradient(90deg, #00d4ff, #00ff88);
+            border: none;
+            padding: 15px 30px;
+            border-radius: 30px;
+            color: #1a1a2e;
+            font-weight: bold;
+            cursor: pointer;
+            font-size: 1rem;
+            transition: transform 0.2s;
+        }
+
+        .refresh-btn:hover {
+            transform: scale(1.05);
+        }
+
+        .loading {
+            text-align: center;
+            padding: 50px;
+            color: #888;
+        }
+
+        .auto-refresh {
+            display: flex;
+            align-items: center;
+            gap: 10px;
+            justify-content: center;
+            margin-bottom: 20px;
+            color: #888;
+        }
+
+        .auto-refresh input {
+            width: 20px;
+            height: 20px;
+        }
+    </style>
+</head>
+<body>
+    <div class="navbar">
+        <h1>IoT Telemetry Monitoring System</h1>
+        <nav>
+            <a href="/dashboard" class="active">Dashboard</a>
+            <a href="/docs-page">Documentation</a>
+        </nav>
+    </div>
+
+    <div class="header">
+        <h1>Telemetry Dashboard</h1>
+        <p>Real-time IoT Device Monitoring</p>
+    </div>
+
+    <div class="stats-bar">
+        <div class="stat-card">
+            <h3 id="total-devices">-</h3>
+            <p>Total Devices</p>
+        </div>
+        <div class="stat-card">
+            <h3 id="active-devices">-</h3>
+            <p>Active Devices</p>
+        </div>
+        <div class="stat-card">
+            <h3 id="total-records">-</h3>
+            <p>Total Records</p>
+        </div>
+        <div class="stat-card">
+            <h3 id="avg-temp">-</h3>
+            <p>Avg Temperature</p>
+        </div>
+        <div class="stat-card accepted">
+            <h3 id="total-accepted">-</h3>
+            <p>Accepted</p>
+        </div>
+        <div class="stat-card rejected">
+            <h3 id="total-rejected">-</h3>
+            <p>Rejected</p>
+        </div>
+    </div>
+
+    <div class="auto-refresh">
+        <input type="checkbox" id="auto-refresh-toggle" checked>
+        <label for="auto-refresh-toggle">Auto-refresh every 5 seconds</label>
+    </div>
+
+    <div class="main-content">
+        <div class="dashboard" id="dashboard">
+            <div class="loading">Loading telemetry data...</div>
+        </div>
+
+        <div class="ranking-panel">
+            <h2>Data Quality Ranking</h2>
+            <ul class="ranking-list" id="ranking-list">
+                <li class="ranking-item">Loading...</li>
+            </ul>
+        </div>
+    </div>
+
+    <button class="refresh-btn" onclick="loadData()">Refresh</button>
+
+    <script>
+        const API_URL = 'http://localhost:8000';
+        let charts = {};
+        let autoRefreshInterval;
+
+        // Calculate rolling average of last N readings
+        function calculateRollingAverages(records, windowSize) {
+            const result = {
+                labels: [],
+                temperature: [],
+                humidity: [],
+                battery: []
+            };
+
+            // Need at least windowSize records to calculate average
+            if (records.length < windowSize) {
+                return {
+                    labels: records.map(r => new Date(r.timestamp).toLocaleTimeString()),
+                    temperature: records.map(r => r.temperature),
+                    humidity: records.map(r => r.humidity),
+                    battery: records.map(r => r.battery_level)
+                };
+            }
+
+            // Calculate rolling averages starting from index windowSize-1
+            for (let i = windowSize - 1; i < records.length; i++) {
+                // Get the window of records
+                const window = records.slice(i - windowSize + 1, i + 1);
+                
+                // Calculate averages
+                const avgTemp = window.reduce((sum, r) => sum + r.temperature, 0) / windowSize;
+                const avgHumidity = window.reduce((sum, r) => sum + r.humidity, 0) / windowSize;
+                const avgBattery = window.reduce((sum, r) => sum + r.battery_level, 0) / windowSize;
+
+                // Use the timestamp of the last record in the window
+                const date = new Date(records[i].timestamp);
+                result.labels.push(date.toLocaleTimeString());
+                result.temperature.push(parseFloat(avgTemp.toFixed(1)));
+                result.humidity.push(parseFloat(avgHumidity.toFixed(1)));
+                result.battery.push(parseFloat(avgBattery.toFixed(1)));
+            }
+
+            // Limit to last 50 averaged points for display (to keep chart readable)
+            const maxPoints = 50;
+            if (result.labels.length > maxPoints) {
+                result.labels = result.labels.slice(-maxPoints);
+                result.temperature = result.temperature.slice(-maxPoints);
+                result.humidity = result.humidity.slice(-maxPoints);
+                result.battery = result.battery.slice(-maxPoints);
+            }
+
+            return result;
+        }
+
+        async function loadData() {
+            try {
+                // Fetch telemetry data and stats in parallel
+                const [telemetryResponse, statsResponse] = await Promise.all([
+                    fetch(`${API_URL}/telemetry`),
+                    fetch(`${API_URL}/stats`)
+                ]);
+                
+                const result = await telemetryResponse.json();
+                const stats = await statsResponse.json();
+                
+                // Group data by device
+                const deviceData = {};
+                result.data.forEach(record => {
+                    if (!deviceData[record.device_id]) {
+                        deviceData[record.device_id] = [];
+                    }
+                    deviceData[record.device_id].push(record);
+                });
+
+                // Sort each device's records by timestamp (earliest first)
+                Object.keys(deviceData).forEach(deviceId => {
+                    deviceData[deviceId].sort((a, b) => 
+                        new Date(a.timestamp) - new Date(b.timestamp)
+                    );
+                });
+
+                // Update stats
+                const devices = Object.keys(deviceData);
+                const activeDevices = devices.filter(d => {
+                    const latest = deviceData[d][deviceData[d].length - 1];
+                    return latest.status === 'active';
+                });
+                
+                const allTemps = result.data.map(r => r.temperature);
+                const avgTemp = allTemps.length > 0 
+                    ? (allTemps.reduce((a, b) => a + b, 0) / allTemps.length).toFixed(1)
+                    : '0';
+
+                document.getElementById('total-devices').textContent = devices.length;
+                document.getElementById('active-devices').textContent = activeDevices.length;
+                document.getElementById('total-records').textContent = stats.total_accepted + stats.total_rejected;
+                document.getElementById('avg-temp').textContent = `${avgTemp}°C`;
+                document.getElementById('total-accepted').textContent = stats.total_accepted;
+                document.getElementById('total-rejected').textContent = stats.total_rejected;
+
+                // Render charts and ranking
+                renderDashboard(deviceData);
+                renderRanking(stats.device_ranking);
+            } catch (error) {
+                console.error('Error loading data:', error);
+                document.getElementById('dashboard').innerHTML = `
+                    <div class="loading">
+                        Error loading data. Make sure the API is running at ${API_URL}
+                    </div>
+                `;
+            }
+        }
+
+        function renderDashboard(deviceData) {
+            const dashboard = document.getElementById('dashboard');
+            dashboard.innerHTML = '';
+
+            Object.keys(deviceData).sort().forEach(deviceId => {
+                const records = deviceData[deviceId]; // Use all records (already sorted by timestamp)
+                const latest = records[records.length - 1];
+
+                // Prepare raw data for charts (last 50 points)
+                const displayRecords = records.slice(-50);
+                const chartData = {
+                    labels: displayRecords.map(r => r.timestamp.split('T')[1].substring(0, 5)),
+                    temperature: displayRecords.map(r => r.temperature),
+                    humidity: displayRecords.map(r => r.humidity),
+                    battery: displayRecords.map(r => r.battery_level)
+                };
+
+                const container = document.createElement('div');
+                container.className = 'chart-container';
+                container.innerHTML = `
+                    <h2>
+                        <span class="status-dot status-${latest.status}"></span>
+                        ${deviceId}
+                    </h2>
+                    <div class="device-info">
+                        <span>Temp: ${latest.temperature}°C</span>
+                        <span>Humidity: ${latest.humidity}%</span>
+                        <span>Battery: ${latest.battery_level}%</span>
+                        <span>Pressure: ${latest.pressure} hPa</span>
+                    </div>
+                    <div class="chart-wrapper">
+                        <canvas id="chart-${deviceId}"></canvas>
+                    </div>
+                `;
+                dashboard.appendChild(container);
+
+                // Create chart
+                const ctx = document.getElementById(`chart-${deviceId}`).getContext('2d');
+                
+                // Destroy existing chart if it exists
+                if (charts[deviceId]) {
+                    charts[deviceId].destroy();
+                }
+
+                charts[deviceId] = new Chart(ctx, {
+                    type: 'line',
+                    data: {
+                        labels: chartData.labels,
+                        datasets: [
+                            {
+                                label: 'Temperature (°C)',
+                                data: chartData.temperature,
+                                borderColor: '#ff6384',
+                                backgroundColor: 'rgba(255, 99, 132, 0.1)',
+                                tension: 0.4,
+                                fill: true
+                            },
+                            {
+                                label: 'Humidity (%)',
+                                data: chartData.humidity,
+                                borderColor: '#36a2eb',
+                                backgroundColor: 'rgba(54, 162, 235, 0.1)',
+                                tension: 0.4,
+                                fill: true
+                            },
+                            {
+                                label: 'Battery (%)',
+                                data: chartData.battery,
+                                borderColor: '#4bc0c0',
+                                backgroundColor: 'rgba(75, 192, 192, 0.1)',
+                                tension: 0.4,
+                                fill: true
+                            }
+                        ]
+                    },
+                    options: {
+                        responsive: true,
+                        maintainAspectRatio: false,
+                        plugins: {
+                            legend: {
+                                labels: {
+                                    color: '#aaa',
+                                    font: { size: 10 }
+                                }
+                            }
+                        },
+                        scales: {
+                            x: {
+                                ticks: { color: '#666', maxTicksLimit: 5 },
+                                grid: { color: 'rgba(255,255,255,0.05)' }
+                            },
+                            y: {
+                                ticks: { color: '#666' },
+                                grid: { color: 'rgba(255,255,255,0.05)' }
+                            }
+                        }
+                    }
+                });
+            });
+        }
+
+        function renderRanking(deviceRanking) {
+            const rankingList = document.getElementById('ranking-list');
+            
+            if (!deviceRanking || deviceRanking.length === 0) {
+                rankingList.innerHTML = '<li class="ranking-item">No submission data yet. Run the data simulator!</li>';
+                return;
+            }
+
+            rankingList.innerHTML = deviceRanking.map((device, index) => {
+                // Determine quality class
+                let qualityClass = '';
+                let scoreClass = '';
+                
+                if (device.quality_score >= 90) {
+                    qualityClass = '';
+                    scoreClass = '';
+                } else if (device.quality_score >= 70) {
+                    qualityClass = 'medium-quality';
+                    scoreClass = 'medium';
+                } else {
+                    qualityClass = 'low-quality';
+                    scoreClass = 'low';
+                }
+
+                return `
+                    <li class="ranking-item ${qualityClass}">
+                        <div class="rank-number">#${index + 1}</div>
+                        <div class="rank-info">
+                            <div class="rank-device">${device.device_id}</div>
+                            <div class="rank-stats">
+                                ${device.accepted} accepted · ${device.rejected} rejected
+                            </div>
+                        </div>
+                        <div class="rank-score ${scoreClass}">${device.quality_score}%</div>
+                    </li>
+                `;
+            }).join('');
+        }
+
+        function setupAutoRefresh() {
+            const toggle = document.getElementById('auto-refresh-toggle');
+            
+            toggle.addEventListener('change', () => {
+                if (toggle.checked) {
+                    autoRefreshInterval = setInterval(loadData, 5000);
+                } else {
+                    clearInterval(autoRefreshInterval);
+                }
+            });
+
+            // Start auto-refresh by default
+            autoRefreshInterval = setInterval(loadData, 5000);
+        }
+
+        // Initial load
+        loadData();
+        setupAutoRefresh();
+    </script>
+</body>
+</html>
